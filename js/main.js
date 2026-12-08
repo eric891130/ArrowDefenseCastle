@@ -95,8 +95,13 @@
   }
 
   // ---------- 輸入 ----------
+  // 手機直拿（例如鎖定了自動旋轉）時，畫面順時針轉 90 度顯示，座標也要轉回來
+  let rotated = false;
   function toCanvas(e) {
     const r = canvas.getBoundingClientRect();
+    if (rotated) { // r 是旋轉後的外框：寬 = 畫布顯示高度，高 = 畫布顯示寬度
+      return { x: (e.clientY - r.top) * (W / r.height), y: (r.right - e.clientX) * (H / r.width) };
+    }
     return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) };
   }
   canvas.addEventListener('mousemove', e => Object.assign(mouse, toCanvas(e)));
@@ -129,7 +134,7 @@
   const touchOf = e => { for (const t of e.changedTouches) if (t.identifier === touchId) return t; return null; };
   canvas.addEventListener('touchstart', e => {
     e.preventDefault();
-    G.isTouch = true;
+    if (!G.isTouch) { G.isTouch = true; fit(); }
     if (touchId !== null) return;
     const t = e.changedTouches[0];
     touchId = t.identifier;
@@ -190,10 +195,14 @@
 
   // 讓畫布等比縮放填滿視窗
   function fit() {
-    const scale = Math.min(window.innerWidth / W, window.innerHeight / H);
+    const vw = window.innerWidth, vh = window.innerHeight;
+    rotated = G.isTouch && vh > vw;
+    const scale = rotated ? Math.min(vh / W, vw / H) : Math.min(vw / W, vh / H);
     canvas.style.width = W * scale + 'px';
     canvas.style.height = H * scale + 'px';
+    canvas.style.transform = rotated ? 'rotate(90deg)' : '';
   }
+  window.addEventListener('orientationchange', () => setTimeout(fit, 200));
   window.addEventListener('resize', fit);
   fit();
 

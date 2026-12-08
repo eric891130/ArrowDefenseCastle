@@ -172,7 +172,7 @@
 錶盤按鈕與手機版（2026-12-08 使用者要求）：
 - 右上角按鈕列最左邊多了時鐘按鈕（`dial`，只在遊戲中出現，開啟時亮綠），和右鍵一樣開關錶盤（`main.js` 的 `toggleDial`）。錶盤開啟時按鈕會畫在錶盤上方。
 - 觸控：`touchstart`／`touchmove`／`touchend` 只追蹤第一根手指，手指位置就是瞄準點，按住連發；點擊流程與左鍵共用 `press()`。`G.isTouch` 由 `(pointer: coarse)` 或第一次觸碰判定；觸控時右上角按鈕放大（`Game.TOP_BTN_TOUCH`）、不顯示游標提示，標題畫面改顯示觸控說明，另外多一個全螢幕按鈕（瀏覽器支援時，進入全螢幕後嘗試鎖定橫向）。
-- `index.html`：禁止縮放與捲動（viewport、`touch-action: none`），畫布置中；手機直拿時顯示「請將手機橫放」（CSS `orientation: portrait` 且 `pointer: coarse`）。iOS 在 `touchend` 啟動聲音（`audio.js`）。
+- `index.html`：禁止縮放與捲動（viewport、`touch-action: none`），畫布置中；手機直拿時（例如鎖定了自動旋轉）不再擋住提示橫放，而是把畫布用 CSS 順時針轉 90 度顯示（`main.js` 的 `fit()`、`rotated`），`toCanvas` 會把觸碰座標轉回畫布座標（2026-12-08 使用者在手機上卡在橫放提示後修正）。iOS 在 `touchend` 啟動聲音（`audio.js`）。
 - 尚未在真實手機上測試，只用瀏覽器模擬過。
 
 ## 發布
