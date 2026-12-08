@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-本檔給 Claude Code 在此專案工作時參考。完整設計以 `矢守魔堡 遊戲企畫書.md` 為準，本檔只摘要重點與開發約定。
+本檔給 Claude Code 在此專案工作時參考。完整設計以 `docs/矢守魔堡 遊戲企畫書.md` 為準，本檔只摘要重點與開發約定。
 
 ## 專案概要
 
@@ -31,7 +31,12 @@
 
 | 檔案 | 職責 |
 | --- | --- |
-| `index.html` | 入口、畫布、依序載入腳本 |
+| `index.html` | 入口、畫布、依序載入腳本（必須留在最外層，GitHub／Vercel 從這裡開啟） |
+
+以下 JS 檔都在 `js/` 資料夾，企畫書在 `docs/`（2026-12-08 整理）。
+
+| 檔案 | 職責 |
+| --- | --- |
 | `audio.js` | 音效與背景音樂：Web Audio 即時合成，`Game.sfx(名稱)`、`Game.musicTick(state)`、`Game.toggleMute()`（M 鍵）、`Game.toggleMusic()`（N 鍵） |
 | `core.js` | 效能工具：粒子物件池、`Game.compact` 就地移除、格狀分區 `Game.rebuildGrid`／`Game.queryEnemies` |
 | `main.js` | 遊戲迴圈（固定步長更新 + 繪製）、輸入處理、城堡 |
