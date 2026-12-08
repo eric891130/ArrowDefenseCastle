@@ -174,3 +174,9 @@
 - 觸控：`touchstart`／`touchmove`／`touchend` 只追蹤第一根手指，手指位置就是瞄準點，按住連發；點擊流程與左鍵共用 `press()`。`G.isTouch` 由 `(pointer: coarse)` 或第一次觸碰判定；觸控時右上角按鈕放大（`Game.TOP_BTN_TOUCH`）、不顯示游標提示，標題畫面改顯示觸控說明，另外多一個全螢幕按鈕（瀏覽器支援時，進入全螢幕後嘗試鎖定橫向）。
 - `index.html`：禁止縮放與捲動（viewport、`touch-action: none`），畫布置中；手機直拿時顯示「請將手機橫放」（CSS `orientation: portrait` 且 `pointer: coarse`）。iOS 在 `touchend` 啟動聲音（`audio.js`）。
 - 尚未在真實手機上測試，只用瀏覽器模擬過。
+
+## 發布
+
+- GitHub：https://github.com/eric891130/ArrowDefenseCastle（分支 `main`）
+- Vercel：專案 `arrowdefensecastle`（team「Doasi's game」），網址 https://arrowdefensecastle.vercel.app 。連結 GitHub，推送到 `main` 會自動部署，不需建置設定。
+- README 是給玩家看的遊玩說明（使用者要求），不要放開發進度或開發文件連結。
