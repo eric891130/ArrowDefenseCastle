@@ -24,6 +24,7 @@
       gold: 0, goldFlash: 0, // 局內金幣（用來在轉盤強化屬性）
       // 目前的箭：主箭 + [短針屬性, 長針屬性]（null = 空），短針先觸發
       loadout: { type: 'basic', mods: [null, null] },
+      helperLoadouts: [], editing: -1,
       unlocked: [],  // 已依等級解鎖的屬性
       unlockedTypes: ['basic'], // 已解鎖的主箭
       modLevel: {},  // 各屬性的強化等級（金幣購買）
@@ -175,6 +176,7 @@
     if (k === 'escape' && state.mode === 'play' && state.dial.open) state.dial.open = false;
     else if (k === 'p' || k === 'escape') topBtnAction('pause');
     else if (k === 'f') topBtnAction('auto');
+    else if (k >= '1' && k <= '4' && state.mode === 'play') G.applyPreset(state, +k - 1, state.dial.open ? G.editLoadout(state, true) : state.loadout); // 換上儲存的組合
     else if (k === 'n') G.toggleMusic();
     else if (k === 'm') G.toggleMute();
     else if (k === 'r' && (state.mode === 'over' || state.mode === 'win')) {
@@ -420,10 +422,11 @@
   function updateHelpers(dt) {
     const n = helperCount();
     if (!state.helperCd) state.helperCd = [];
-    const c = state.castle, lo = state.loadout;
+    const c = state.castle;
     for (let i = 0; i < n; i++) {
       state.helperCd[i] = (state.helperCd[i] || i * 0.2) - dt;
       if (state.helperCd[i] > 0) continue;
+      const lo = G.helperLoadout(state, i); // 每名副射擊手可以有自己的箭
       const o = { x: c.x + G.HELPER.spots[i][0], y: c.y - G.HELPER.spots[i][1] - 14 };
       const e = helperPick(i, o);
       if (!e) { state.helperCd[i] = 0.1; continue; }
@@ -452,6 +455,10 @@
       ctx.fillStyle = '#3d4f6e';
       ctx.fillRect(x - 5, y - 16, 10, 16);
       ctx.beginPath(); ctx.arc(x, y - 21, 5, 0, Math.PI * 2); ctx.fill();
+      // 有自己的箭時，頭頂顯示屬性顏色的小點（跟隨玩家時不顯示）
+      const own = state.helperLoadouts && state.helperLoadouts[i];
+      if (own) own.mods.forEach((m, k) => { if (!m) return; ctx.fillStyle = G.ARROW_MODS[m].color; ctx.beginPath(); ctx.arc(x - 4 + k * 8, y - 31, 3, 0, Math.PI * 2); ctx.fill(); });
+      ctx.fillStyle = '#3d4f6e';
       const ang = (state.helperAim && state.helperAim[i] != null) ? state.helperAim[i] : (i % 2 === 0 ? Math.PI : 0);
       ctx.save();
       ctx.translate(x, y - 14);

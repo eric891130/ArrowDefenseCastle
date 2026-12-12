@@ -91,11 +91,57 @@ Game.castleFlash = function (state) {
 };
 
 // 切換到下一個已解鎖的主箭
-Game.cycleArrowType = function (state) {
+Game.cycleArrowType = function (state, lo) {
+  lo = lo || state.loadout;
   const list = Game.TYPE_ORDER.filter(id => state.unlockedTypes.includes(id));
-  const i = list.indexOf(state.loadout.type);
-  state.loadout.type = list[(i + 1) % list.length];
+  const i = list.indexOf(lo.type);
+  lo.type = list[(i + 1) % list.length];
 };
+
+// ---------- 副射擊手各自的箭（2026-12-12 使用者要求） ----------
+// state.helperLoadouts[i]：null＝跟玩家一樣；物件＝自己的 { type, mods }
+// state.editing：錶盤正在設定誰，-1＝玩家，0～3＝第幾名副射擊手
+Game.helperCount = state => state.upLevel.helper || 0;
+Game.helperLoadout = function (state, i) {
+  const h = state.helperLoadouts && state.helperLoadouts[i];
+  return h || state.loadout;
+};
+// write：要修改時傳 true，跟隨玩家的副射擊手會先複製一份玩家的箭變成自己的
+Game.editLoadout = function (state, write) {
+  const i = state.editing;
+  if (i == null || i < 0 || i >= Game.helperCount(state)) return state.loadout;
+  if (!state.helperLoadouts) state.helperLoadouts = [];
+  if (!state.helperLoadouts[i]) {
+    if (!write) return state.loadout;
+    state.helperLoadouts[i] = { type: state.loadout.type, mods: state.loadout.mods.slice() };
+  }
+  return state.helperLoadouts[i];
+};
+
+// ---------- 儲存的組合（2026-12-12 使用者要求） ----------
+// 4 格，存主箭與兩根指針；存在 localStorage，重新開始也保留。1～4 鍵直接換上（玩家）
+Game.PRESET_COUNT = 4;
+Game.presets = (function () {
+  try { const v = JSON.parse(localStorage.getItem('yashou.presets')); if (Array.isArray(v)) return v.slice(0, 4); } catch (e) {}
+  return [];
+})();
+function savePresets() { try { localStorage.setItem('yashou.presets', JSON.stringify(Game.presets)); } catch (e) {} }
+Game.savePreset = function (state, k, lo) {
+  Game.presets[k] = { type: lo.type, mods: lo.mods.slice() };
+  savePresets();
+  Game.sfx('buy');
+};
+// 把第 k 格套到 lo 上（還沒解鎖的主箭或屬性會略過）；回傳是否成功
+Game.applyPreset = function (state, k, lo) {
+  const pr = Game.presets[k];
+  if (!pr) return false;
+  lo = lo || state.loadout;
+  if (state.unlockedTypes.includes(pr.type)) lo.type = pr.type;
+  lo.mods = pr.mods.map(m => (m && state.unlocked.includes(m) ? m : null));
+  Game.sfx('dial');
+  return true;
+};
+const sameLoadout = (a, b) => a && b && a.type === b.type && a.mods[0] === b.mods[0] && a.mods[1] === b.mods[1];
 
 // ---------- 右上角圖示按鈕（2026-12-08 使用者要求：鍵盤功能都能用滑鼠點，只畫圖示） ----------
 // 由左到右：自動射擊(F)、音樂(N)、音效(M)、暫停(P)。游標停在按鈕上時下方顯示小提示
@@ -459,6 +505,7 @@ Game.shopHover = function (mx, my) {
 
 // 在轉盤上點擊：外圈金幣鈕＝強化；屬性＝設定目前輪到的指針；中心＝切換主箭
 Game.dialClick = function (state, mx, my) {
+  if (leftPanelClick(state, mx, my)) return;
   const si = Game.shopHover(mx, my);
   if (si >= 0) {
     if (Game.buyCastleUpgrade(state, Game.CASTLE_UPGRADES[si])) state.dial.pulse = { id: 'shop' + si, t: 0.3 };
@@ -466,12 +513,13 @@ Game.dialClick = function (state, mx, my) {
   }
   const h = Game.dialHover(mx, my);
   if (!h) return;
-  const hands = state.loadout.mods;
+  const lo = Game.editLoadout(state, !h.typeUp && !h.upgrade);
+  const hands = lo.mods;
   if (h.typeUp) {
-    if (Game.buyTypeUpgrade(state, state.loadout.type)) state.dial.pulse = { id: 'center', t: 0.3 };
+    if (Game.buyTypeUpgrade(state, lo.type)) state.dial.pulse = { id: 'center', t: 0.3 };
     return;
   }
-  if (h.center) { Game.cycleArrowType(state); state.dial.pulse = { id: 'center', t: 0.3 }; return; }
+  if (h.center) { Game.cycleArrowType(state, lo); state.dial.pulse = { id: 'center', t: 0.3 }; return; }
   if (h.upgrade) {
     if (Game.buyModUpgrade(state, h.upgrade)) state.dial.pulse = { id: h.upgrade, t: 0.3 };
     return;
@@ -671,11 +719,13 @@ function wrapText(ctx, text, x, y, maxW, lineH) {
 
 // 錶盤左側：目前的箭（主箭、短針、長針）與組合技效果
 Game.COMBO_PANEL = { x: 24, y: 150, w: 320 };
+let comboPanelBottom = 400;
 function drawComboPanel(ctx, state) {
   const p = Game.COMBO_PANEL, pad = 16, tw = p.w - pad * 2 - 40;
-  const hands = state.loadout.mods;
+  const lo = Game.editLoadout(state);
+  const hands = lo.mods;
   const combo = Game.comboFor(hands);
-  const type = Game.ARROW_TYPES[state.loadout.type];
+  const type = Game.ARROW_TYPES[lo.type];
   // 先量高度：用離屏的量測（同一個 ctx，先不畫）
   ctx.font = '13px sans-serif';
   const lines = t => { let w = 0, n = 1, line = ''; for (const ch of t) { if (line && ctx.measureText(line + ch).width > tw) { n++; line = ch; } else line += ch; } return n; };
@@ -690,6 +740,7 @@ function drawComboPanel(ctx, state) {
   ctx.fillRect(p.x, p.y, p.w, h);
   ctx.strokeStyle = '#c9b27a'; ctx.lineWidth = 2;
   ctx.strokeRect(p.x, p.y, p.w, h);
+  comboPanelBottom = p.y + h;
   // 主箭
   drawArrowIcon(ctx, p.x + 32, p.y + 30, type);
   ctx.textAlign = 'left';
@@ -745,9 +796,173 @@ function drawComboPanel(ctx, state) {
   }
 }
 
+// ---------- 錶盤左側：設定對象分頁（玩家／副射擊手）與儲存的組合 ----------
+// 位置每次繪製時算好，點擊時沿用
+let leftRects = { tabs: [], link: null, slots: [] };
+const inRect = (r, x, y) => r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+
+// 小弓圖示（玩家分頁）
+function drawBowIcon(ctx, x, y, color) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(-4, 0, 11, -Math.PI / 2.6, Math.PI / 2.6); ctx.stroke();
+  ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-4 + 11 * Math.cos(Math.PI / 2.6), -11 * Math.sin(Math.PI / 2.6)); ctx.lineTo(-4 + 11 * Math.cos(Math.PI / 2.6), 11 * Math.sin(Math.PI / 2.6)); ctx.stroke();
+  ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(11, 0); ctx.stroke();
+  ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(8, -3.5); ctx.lineTo(8, 3.5); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+// 小人圖示＋號碼（副射擊手分頁）
+function drawHelperIcon(ctx, x, y, n, color) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(-3, -6, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillRect(-7.5, -1, 9, 11);
+  ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(n), 9, 3);
+  ctx.textBaseline = 'alphabetic';
+  ctx.restore();
+}
+// 鏈結圖示（同步玩家）
+function drawLinkIcon(ctx, x, y, color, on) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-Math.PI / 4);
+  ctx.strokeStyle = color; ctx.lineWidth = 2.2;
+  roundRect(ctx, -10, -4, 11, 8, 4); ctx.stroke();
+  roundRect(ctx, -1, -4, 11, 8, 4); ctx.stroke();
+  ctx.restore();
+  if (!on) { ctx.strokeStyle = '#e06060'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 9, y + 9); ctx.lineTo(x + 9, y - 9); ctx.stroke(); }
+}
+// 存檔圖示：箭頭往下放進托盤
+function drawSaveIcon(ctx, x, y, color) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(-9, 2); ctx.lineTo(-9, 9); ctx.lineTo(9, 9); ctx.lineTo(9, 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(0, 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(-5, 0); ctx.lineTo(5, 0); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+// 縮小的一組箭：主箭＋兩個屬性泡泡（或組合技圖示）
+function drawLoadoutChip(ctx, state, lo, x, y) {
+  const combo = Game.comboFor(lo.mods);
+  if (combo) Game.drawComboIcon(ctx, combo, x + 14, y, 14);
+  else lo.mods.forEach((m, k) => {
+    const cx = x + 6 + k * 16;
+    if (!m) { ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, y, 7, 0, Math.PI * 2); ctx.stroke(); return; }
+    const locked = !state.unlocked.includes(m);
+    ctx.fillStyle = locked ? '#556' : Game.ARROW_MODS[m].color;
+    ctx.beginPath(); ctx.arc(cx, y, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.translate(cx, y); ctx.scale(0.42, 0.42); if (!locked) drawModIcon(ctx, m, 0, -2, '#1a1a1a'); ctx.restore();
+  });
+  const t = Game.ARROW_TYPES[lo.type];
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = combo ? combo.color : '#ddd';
+  const name = combo ? combo.name : lo.mods.filter(Boolean).map(m => Game.ARROW_MODS[m].name).join('＋') || '無屬性';
+  ctx.fillText(name, x + 36, y - 1);
+  ctx.font = '11px sans-serif'; ctx.fillStyle = '#8a93a6';
+  ctx.fillText(t.name, x + 36, y + 13);
+}
+
+function drawLeftExtras(ctx, state) {
+  const p = Game.COMBO_PANEL;
+  const n = Game.helperCount(state);
+  const editing = state.editing >= 0 && state.editing < n ? state.editing : -1;
+  const mx = state.mouse.x, my = state.mouse.y;
+  leftRects = { tabs: [], link: null, slots: [] };
+  // 分頁：玩家＋已有的副射擊手（沒有副射擊手時不顯示）
+  if (n > 0) {
+    for (let i = -1; i < n; i++) {
+      const r = { x: p.x + (i + 1) * 54, y: p.y - 44, w: 48, h: 38, i };
+      leftRects.tabs.push(r);
+      const on = i === editing, hov = inRect(r, mx, my);
+      ctx.fillStyle = on ? '#2a3348' : hov ? '#1d2433' : '#141a26';
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.strokeStyle = on ? '#c9b27a' : 'rgba(201,178,122,0.35)'; ctx.lineWidth = on ? 2 : 1;
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+      const col = on ? '#f4efe2' : '#8a93a6';
+      if (i < 0) drawBowIcon(ctx, r.x + r.w / 2 + 1, r.y + r.h / 2, col);
+      else {
+        drawHelperIcon(ctx, r.x + r.w / 2 - 2, r.y + r.h / 2 + 1, i + 1, col);
+        // 跟隨玩家的副射擊手：右上角小鏈結點
+        if (!(state.helperLoadouts && state.helperLoadouts[i])) { ctx.fillStyle = '#c9b27a'; ctx.beginPath(); ctx.arc(r.x + r.w - 6, r.y + 6, 3, 0, Math.PI * 2); ctx.fill(); }
+      }
+    }
+    // 正在設定副射擊手：面板右上角顯示「同步玩家」開關
+    if (editing >= 0) {
+      const linked = !(state.helperLoadouts && state.helperLoadouts[editing]);
+      const r = { x: p.x + p.w - 40, y: p.y + 10, w: 30, h: 30 };
+      leftRects.link = r;
+      if (inRect(r, mx, my)) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(r.x, r.y, r.w, r.h); }
+      drawLinkIcon(ctx, r.x + r.w / 2, r.y + r.h / 2, linked ? '#c9b27a' : '#778', linked);
+    }
+  }
+  // 儲存的組合
+  const lo = Game.editLoadout(state);
+  const top = Math.max(comboPanelBottom + 10, 476), rowH = 44; // 固定位置，不隨上方說明長短跳動
+  ctx.fillStyle = '#141a26';
+  ctx.fillRect(p.x, top, p.w, rowH * Game.PRESET_COUNT + 8);
+  ctx.strokeStyle = '#c9b27a'; ctx.lineWidth = 2;
+  ctx.strokeRect(p.x, top, p.w, rowH * Game.PRESET_COUNT + 8);
+  for (let k = 0; k < Game.PRESET_COUNT; k++) {
+    const y = top + 4 + k * rowH;
+    const slot = { x: p.x + 4, y, w: p.w - 52, h: rowH - 4 };
+    const save = { x: p.x + p.w - 46, y, w: 42, h: rowH - 4 };
+    leftRects.slots.push({ slot, save, k });
+    const pr = Game.presets[k];
+    const active = pr && sameLoadout(pr, lo);
+    const pulse = state.dial.pulse && state.dial.pulse.id === 'preset' + k;
+    if (active || pulse) { ctx.fillStyle = pulse ? 'rgba(242,201,76,0.2)' : 'rgba(201,178,122,0.12)'; ctx.fillRect(slot.x, slot.y, slot.w, slot.h); }
+    else if (inRect(slot, mx, my)) { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(slot.x, slot.y, slot.w, slot.h); }
+    // 快捷鍵號碼（觸控時不顯示）
+    ctx.textAlign = 'center'; ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#c9b27a';
+    if (!Game.isTouch) ctx.fillText(String(k + 1), slot.x + 12, y + 25);
+    if (pr) drawLoadoutChip(ctx, state, pr, slot.x + 26, y + 18);
+    else {
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+      ctx.strokeRect(slot.x + 26, y + 6, slot.w - 34, slot.h - 12); ctx.setLineDash([]);
+    }
+    if (inRect(save, mx, my)) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(save.x, save.y, save.w, save.h); }
+    drawSaveIcon(ctx, save.x + save.w / 2, save.y + save.h / 2, inRect(save, mx, my) ? '#f2c94c' : '#c9b27a');
+  }
+  // 游標提示
+  let tip = null;
+  for (const r of leftRects.tabs) if (inRect(r, mx, my)) tip = r.i < 0 ? '設定自己的箭' : `設定副射擊手 ${r.i + 1} 的箭`;
+  if (inRect(leftRects.link, mx, my)) tip = state.helperLoadouts && state.helperLoadouts[editing] ? '改回和自己相同的箭' : '和自己相同（點錶盤即可改成自己的箭）';
+  for (const s2 of leftRects.slots) {
+    if (inRect(s2.save, mx, my)) tip = '把目前的箭存到這一格';
+    else if (inRect(s2.slot, mx, my)) tip = Game.presets[s2.k] ? '換上這組箭' : '空格：點右邊的存檔鈕儲存';
+  }
+  if (tip && !Game.isTouch) {
+    ctx.font = '13px sans-serif';
+    const w = ctx.measureText(tip).width + 16;
+    const tx = Math.min(mx + 14, Game.DIAL.x - Game.DIAL.outer - w), ty = my + 18;
+    ctx.fillStyle = 'rgba(14,18,28,0.95)'; ctx.fillRect(tx, ty, w, 24);
+    ctx.strokeStyle = 'rgba(201,178,122,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(tx, ty, w, 24);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#ddd'; ctx.fillText(tip, tx + 8, ty + 17);
+  }
+}
+
+function leftPanelClick(state, mx, my) {
+  for (const r of leftRects.tabs) if (inRect(r, mx, my)) { state.editing = r.i; Game.sfx('dial'); return true; }
+  if (inRect(leftRects.link, mx, my)) {
+    const i = state.editing;
+    if (state.helperLoadouts && state.helperLoadouts[i]) state.helperLoadouts[i] = null; // 改回跟隨玩家
+    Game.sfx('dial');
+    return true;
+  }
+  for (const s2 of leftRects.slots) {
+    const lo = Game.editLoadout(state, inRect(s2.slot, mx, my) && !!Game.presets[s2.k]);
+    if (inRect(s2.save, mx, my)) { Game.savePreset(state, s2.k, lo); state.dial.pulse = { id: 'preset' + s2.k, t: 0.3 }; return true; }
+    if (inRect(s2.slot, mx, my)) {
+      if (Game.applyPreset(state, s2.k, lo)) state.dial.pulse = { id: 'preset' + s2.k, t: 0.3 };
+      return true;
+    }
+  }
+  return false;
+}
+
 Game.drawDial = function (ctx, state) {
   const d = Game.DIAL;
-  const hands = state.loadout.mods;
+  const lo = Game.editLoadout(state);
+  const hands = lo.mods;
   const hover = Game.dialHover(state.mouse.x, state.mouse.y);
   const n = Game.DIAL_ORDER.length;
   overlay(ctx, state, 0.35);
@@ -830,7 +1045,7 @@ Game.drawDial = function (ctx, state) {
   drawHand(hands[0], d.r * 0.72, 7, hands[0] ? Game.ARROW_MODS[hands[0]].color : 'rgba(255,255,255,0.25)');
   drawHand(hands[1], d.r * 0.88, 3.5, hands[1] ? Game.ARROW_MODS[hands[1]].color : 'rgba(255,255,255,0.25)');
   // 中心：目前的主箭（點擊切換）
-  const type = Game.ARROW_TYPES[state.loadout.type];
+  const type = Game.ARROW_TYPES[lo.type];
   const many = state.unlockedTypes.length > 1;
   const cp = state.dial.pulse && state.dial.pulse.id === 'center' ? state.dial.pulse.t * 16 : 0;
   ctx.fillStyle = '#22293a';
@@ -843,16 +1058,17 @@ Game.drawDial = function (ctx, state) {
   // 已解鎖主箭的小點（亮點＝目前這支）
   const list = Game.TYPE_ORDER.filter(id => state.unlockedTypes.includes(id));
   if (many) list.forEach((id, k) => {
-    ctx.fillStyle = id === state.loadout.type ? '#f4efe2' : 'rgba(255,255,255,0.25)';
+    ctx.fillStyle = id === lo.type ? '#f4efe2' : 'rgba(255,255,255,0.25)';
     ctx.beginPath(); ctx.arc(d.x - (list.length - 1) * 5 + k * 10, d.y + 33, 2.5, 0, Math.PI * 2); ctx.fill();
   });
   // 中心下方：主箭強化鈕
-  const tLv = Game.typeLevel(state, state.loadout.type);
-  const tCost = Game.typeUpgradeCost(state, state.loadout.type);
+  const tLv = Game.typeLevel(state, lo.type);
+  const tCost = Game.typeUpgradeCost(state, lo.type);
   drawCostButton(ctx, d.x, d.y + d.typeBtnY, tCost, state.gold, hover && hover.typeUp, `Lv${tLv}`);
 
   drawShop(ctx, state);
   drawComboPanel(ctx, state);
+  drawLeftExtras(ctx, state);
 };
 
 Game.drawTitle = function (ctx, state) {
