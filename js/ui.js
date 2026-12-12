@@ -560,6 +560,94 @@ function drawShop(ctx, state) {
   });
 }
 
+// 文字自動換行（中文逐字斷行），回傳畫了幾行
+function wrapText(ctx, text, x, y, maxW, lineH) {
+  let line = '', n = 0;
+  for (const ch of text) {
+    if (line && ctx.measureText(line + ch).width > maxW) { ctx.fillText(line, x, y + n * lineH); n++; line = ch; }
+    else line += ch;
+  }
+  if (line) { ctx.fillText(line, x, y + n * lineH); n++; }
+  return n;
+}
+
+// 錶盤左側：目前的箭（主箭、短針、長針）與組合技效果
+Game.COMBO_PANEL = { x: 24, y: 150, w: 320 };
+function drawComboPanel(ctx, state) {
+  const p = Game.COMBO_PANEL, pad = 16, tw = p.w - pad * 2 - 40;
+  const hands = state.loadout.mods;
+  const combo = Game.comboFor(hands);
+  const type = Game.ARROW_TYPES[state.loadout.type];
+  // 先量高度：用離屏的量測（同一個 ctx，先不畫）
+  ctx.font = '13px sans-serif';
+  const lines = t => { let w = 0, n = 1, line = ''; for (const ch of t) { if (line && ctx.measureText(line + ch).width > tw) { n++; line = ch; } else line += ch; } return n; };
+  const rows = [hands[0], hands[1]].map((id, i) => ({ id, label: i ? '長針' : '短針' }));
+  let h = 58;
+  for (const r of rows) h += r.id ? 30 + lines(Game.ARROW_MODS[r.id].desc) * 18 : 34;
+  ctx.font = '14px sans-serif';
+  const comboH = combo ? 44 + lines(combo.desc) * 20 : 40;
+  h += comboH + 14;
+  // 外框
+  ctx.fillStyle = '#141a26';
+  ctx.fillRect(p.x, p.y, p.w, h);
+  ctx.strokeStyle = '#c9b27a'; ctx.lineWidth = 2;
+  ctx.strokeRect(p.x, p.y, p.w, h);
+  // 主箭
+  drawArrowIcon(ctx, p.x + 32, p.y + 30, type);
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 19px sans-serif'; ctx.fillStyle = '#f4efe2';
+  ctx.fillText(type.name, p.x + 60, p.y + 36);
+  let y = p.y + 58;
+  // 短針、長針
+  for (const r of rows) {
+    ctx.textAlign = 'left';
+    if (!r.id) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.arc(p.x + pad + 14, y + 12, 13, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = '14px sans-serif'; ctx.fillStyle = '#778';
+      ctx.fillText(`${r.label}：未設定`, p.x + pad + 40, y + 17);
+      y += 34; continue;
+    }
+    const m = Game.ARROW_MODS[r.id];
+    ctx.fillStyle = m.color;
+    ctx.beginPath(); ctx.arc(p.x + pad + 14, y + 14, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.translate(p.x + pad + 14, y + 14); ctx.scale(0.62, 0.62);
+    drawModIcon(ctx, r.id, 0, -2, '#1a1a1a'); ctx.restore();
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = m.color;
+    ctx.fillText(m.name, p.x + pad + 40, y + 12);
+    const nameW = ctx.measureText(m.name).width;
+    ctx.font = '12px sans-serif'; ctx.fillStyle = '#8a93a6';
+    ctx.fillText(r.label, p.x + pad + 40 + nameW + 8, y + 12);
+    ctx.font = '13px sans-serif'; ctx.fillStyle = '#b8c0d0';
+    const n = wrapText(ctx, m.desc, p.x + pad + 40, y + 31, tw, 18);
+    y += 30 + n * 18;
+  }
+  // 分隔線
+  y += 4;
+  ctx.strokeStyle = 'rgba(201,178,122,0.35)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(p.x + pad, y); ctx.lineTo(p.x + p.w - pad, y); ctx.stroke();
+  y += 10;
+  // 組合技
+  ctx.textAlign = 'left';
+  if (combo) {
+    ctx.fillStyle = combo.color; ctx.globalAlpha = 0.12;
+    ctx.fillRect(p.x + 6, y - 4, p.w - 12, comboH);
+    ctx.globalAlpha = 1;
+    ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#c9b27a';
+    ctx.fillText('組合技', p.x + pad, y + 18);
+    ctx.font = 'bold 20px sans-serif'; ctx.fillStyle = combo.color;
+    ctx.fillText(combo.name, p.x + pad + 52, y + 19);
+    ctx.font = '14px sans-serif'; ctx.fillStyle = '#e4e4e4';
+    wrapText(ctx, combo.desc, p.x + pad, y + 44, p.w - pad * 2, 20);
+  } else {
+    ctx.font = '14px sans-serif'; ctx.fillStyle = '#778';
+    const msg = !(hands[0] && hands[1]) ? '設定兩根指針可觸發組合技'
+      : hands.includes('field') ? '場會把另一個屬性變成範圍效果' : '這兩個屬性沒有組合技';
+    ctx.fillText(msg, p.x + pad, y + 22);
+  }
+}
+
 Game.drawDial = function (ctx, state) {
   const d = Game.DIAL;
   const hands = state.loadout.mods;
@@ -619,18 +707,6 @@ Game.drawDial = function (ctx, state) {
     ctx.strokeStyle = m.color; ctx.lineWidth = 1.5; ctx.stroke();
     centerText(ctx, m.name, d.x, d.y + d.outer + 30, 'bold 17px sans-serif', m.color);
     centerText(ctx, m.desc, d.x, d.y + d.outer + 51, '14px sans-serif', '#ddd');
-  } else {
-    // 兩根指針湊成組合時，錶盤下方顯示組合名稱與效果
-    const combo = Game.comboFor(hands);
-    if (combo) {
-      ctx.font = '14px sans-serif';
-      const tw = Math.max(160, ctx.measureText(combo.desc).width + 32);
-      ctx.fillStyle = 'rgba(14,18,28,0.92)';
-      roundRect(ctx, d.x - tw / 2, d.y + d.outer + 8, tw, 54, 8); ctx.fill();
-      ctx.strokeStyle = combo.color; ctx.lineWidth = 2; ctx.stroke();
-      centerText(ctx, `組合技・${combo.name}`, d.x, d.y + d.outer + 30, 'bold 17px sans-serif', combo.color);
-      centerText(ctx, combo.desc, d.x, d.y + d.outer + 51, '14px sans-serif', '#ddd');
-    }
   }
   // 指針：短針粗短、長針細長
   const drawHand = (id, len, width, color) => {
@@ -664,6 +740,7 @@ Game.drawDial = function (ctx, state) {
   drawCostButton(ctx, d.x, d.y + d.typeBtnY, tCost, state.gold, hover && hover.typeUp, `Lv${tLv}`);
 
   drawShop(ctx, state);
+  drawComboPanel(ctx, state);
 };
 
 Game.drawTitle = function (ctx, state) {
