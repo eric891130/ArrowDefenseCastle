@@ -24,7 +24,7 @@
       gold: 0, goldFlash: 0, // 局內金幣（用來在轉盤強化屬性）
       // 目前的箭：主箭 + [短針屬性, 長針屬性]（null = 空），短針先觸發
       loadout: { type: 'basic', mods: [null, null] },
-      helperLoadouts: [], editing: -1,
+      helperLoadouts: [], editing: -1, presets: [],
       unlocked: [],  // 已依等級解鎖的屬性
       unlockedTypes: ['basic'], // 已解鎖的主箭
       modLevel: {},  // 各屬性的強化等級（金幣購買）

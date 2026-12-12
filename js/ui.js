@@ -119,21 +119,15 @@ Game.editLoadout = function (state, write) {
 };
 
 // ---------- 儲存的組合（2026-12-12 使用者要求） ----------
-// 4 格，存主箭與兩根指針；存在 localStorage，重新開始也保留。1～4 鍵直接換上（玩家）
+// 4 格，存主箭與兩根指針；只在這一局有效（state.presets，2026-12-12 使用者決定每局重新開始）。1～4 鍵直接換上
 Game.PRESET_COUNT = 4;
-Game.presets = (function () {
-  try { const v = JSON.parse(localStorage.getItem('yashou.presets')); if (Array.isArray(v)) return v.slice(0, 4); } catch (e) {}
-  return [];
-})();
-function savePresets() { try { localStorage.setItem('yashou.presets', JSON.stringify(Game.presets)); } catch (e) {} }
 Game.savePreset = function (state, k, lo) {
-  Game.presets[k] = { type: lo.type, mods: lo.mods.slice() };
-  savePresets();
+  state.presets[k] = { type: lo.type, mods: lo.mods.slice() };
   Game.sfx('buy');
 };
 // 把第 k 格套到 lo 上（還沒解鎖的主箭或屬性會略過）；回傳是否成功
 Game.applyPreset = function (state, k, lo) {
-  const pr = Game.presets[k];
+  const pr = state.presets[k];
   if (!pr) return false;
   lo = lo || state.loadout;
   if (state.unlockedTypes.includes(pr.type)) lo.type = pr.type;
@@ -906,7 +900,7 @@ function drawLeftExtras(ctx, state) {
     const slot = { x: p.x + 4, y, w: p.w - 52, h: rowH - 4 };
     const save = { x: p.x + p.w - 46, y, w: 42, h: rowH - 4 };
     leftRects.slots.push({ slot, save, k });
-    const pr = Game.presets[k];
+    const pr = state.presets[k];
     const active = pr && sameLoadout(pr, lo);
     const pulse = state.dial.pulse && state.dial.pulse.id === 'preset' + k;
     if (active || pulse) { ctx.fillStyle = pulse ? 'rgba(242,201,76,0.2)' : 'rgba(201,178,122,0.12)'; ctx.fillRect(slot.x, slot.y, slot.w, slot.h); }
@@ -928,7 +922,7 @@ function drawLeftExtras(ctx, state) {
   if (inRect(leftRects.link, mx, my)) tip = state.helperLoadouts && state.helperLoadouts[editing] ? '改回和自己相同的箭' : '和自己相同（點錶盤即可改成自己的箭）';
   for (const s2 of leftRects.slots) {
     if (inRect(s2.save, mx, my)) tip = '把目前的箭存到這一格';
-    else if (inRect(s2.slot, mx, my)) tip = Game.presets[s2.k] ? '換上這組箭' : '空格：點右邊的存檔鈕儲存';
+    else if (inRect(s2.slot, mx, my)) tip = state.presets[s2.k] ? '換上這組箭' : '空格：點右邊的存檔鈕儲存';
   }
   if (tip && !Game.isTouch) {
     ctx.font = '13px sans-serif';
@@ -949,7 +943,7 @@ function leftPanelClick(state, mx, my) {
     return true;
   }
   for (const s2 of leftRects.slots) {
-    const lo = Game.editLoadout(state, inRect(s2.slot, mx, my) && !!Game.presets[s2.k]);
+    const lo = Game.editLoadout(state, inRect(s2.slot, mx, my) && !!state.presets[s2.k]);
     if (inRect(s2.save, mx, my)) { Game.savePreset(state, s2.k, lo); state.dial.pulse = { id: 'preset' + s2.k, t: 0.3 }; return true; }
     if (inRect(s2.slot, mx, my)) {
       if (Game.applyPreset(state, s2.k, lo)) state.dial.pulse = { id: 'preset' + s2.k, t: 0.3 };
