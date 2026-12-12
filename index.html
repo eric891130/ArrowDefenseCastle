@@ -23,7 +23,8 @@
   <script src="js/eras.js"></script>
   <script src="js/combos.js"></script>
   <script src="js/ui.js"></script>
-  <script src="js/test.js"></script>
+  <!-- 測試模式只在本機（雙擊開啟或 localhost）載入；js/test.js 不上傳到 GitHub／網站 -->
+  <script>if (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.write('<script src="js/test.js"><\/script>');</script>
   <script src="js/main.js"></script>
   <script defer src="/_vercel/insights/script.js"></script>
 </body>
