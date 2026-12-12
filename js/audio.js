@@ -65,6 +65,7 @@ window.Game = window.Game || {};
   const SFX = {
     warp:    { gap: 0.08, play() { tone('sine', 300, 1400, 0.15, 0.1); tone('sine', 1400, 300, 0.15, 0.06, 0.08); } },
     charm:   { gap: 0.15, play() { tone('sine', 880, 1175, 0.12, 0.08); tone('sine', 1320, 1568, 0.16, 0.06, 0.07); } },
+    steam:   { gap: 0.15, play() { noise('highpass', 3000, 6000, 0.35, 0.1); } },
     zap:     { gap: 0.06, play() { tone('sawtooth', 1800, 300, 0.12, 0.08); noise('bandpass', 4000, 1500, 0.1, 0.12); } },
     shoot:   { gap: 0.06, play() { tone('triangle', 520, 180, 0.09, 0.18); noise('highpass', 3000, 1500, 0.05, 0.05); } },
     hit:     { gap: 0.035, play() { tone('square', 220, 120, 0.05, 0.06); } },

@@ -619,6 +619,18 @@ Game.drawDial = function (ctx, state) {
     ctx.strokeStyle = m.color; ctx.lineWidth = 1.5; ctx.stroke();
     centerText(ctx, m.name, d.x, d.y + d.outer + 30, 'bold 17px sans-serif', m.color);
     centerText(ctx, m.desc, d.x, d.y + d.outer + 51, '14px sans-serif', '#ddd');
+  } else {
+    // 兩根指針湊成組合時，錶盤下方顯示組合名稱與效果
+    const combo = Game.comboFor(hands);
+    if (combo) {
+      ctx.font = '14px sans-serif';
+      const tw = Math.max(160, ctx.measureText(combo.desc).width + 32);
+      ctx.fillStyle = 'rgba(14,18,28,0.92)';
+      roundRect(ctx, d.x - tw / 2, d.y + d.outer + 8, tw, 54, 8); ctx.fill();
+      ctx.strokeStyle = combo.color; ctx.lineWidth = 2; ctx.stroke();
+      centerText(ctx, `組合技・${combo.name}`, d.x, d.y + d.outer + 30, 'bold 17px sans-serif', combo.color);
+      centerText(ctx, combo.desc, d.x, d.y + d.outer + 51, '14px sans-serif', '#ddd');
+    }
   }
   // 指針：短針粗短、長針細長
   const drawHand = (id, len, width, color) => {

@@ -13,14 +13,14 @@
   const mouse = { x: W / 2 + 250, y: GROUND_Y - 150, down: false };
 
   function newState() {
-    return {
+    const s = {
       W, H, groundY: GROUND_Y,
       mode: 'title', // title | play | paused | over | win
       time: 0,
       eraIdx: 0, boss: null, nextBoss: 0, endless: false, rewardTimer: 0, rewardEra: 0, eraRewards: 0, castleGlow: 0, splitT: 0, // 時代流程（見 eras.js）
       castle: { x: W / 2, y: GROUND_Y, hp: CASTLE.maxHp, maxHp: CASTLE.maxHp, shake: 0 },
       mouse,
-      arrows: [], enemies: [], particles: [], floaters: [], effects: [], coins: [], eshots: [], embers: [], fields: [],
+      arrows: [], enemies: [], particles: [], floaters: [], effects: [], coins: [], eshots: [], embers: [], fields: [], zones: [], bombs: [],
       gold: 0, goldFlash: 0, // 局內金幣（用來在轉盤強化屬性）
       // 目前的箭：主箭 + [短針屬性, 長針屬性]（null = 空），短針先觸發
       loadout: { type: 'basic', mods: [null, null] },
@@ -37,6 +37,8 @@
       kills: 0,
       spawner: { timer: 1, packTimer: G.SPAWN.packEvery },
     };
+    if (G.onNewState) G.onNewState(s); // 測試模式（test.js）在這裡套用設定
+    return s;
   }
   state = newState();
 
@@ -230,6 +232,7 @@
     G.updateArrows(state, dt);
     G.updateEmbers(state, dt);
     G.updateFields(state, dt);
+    G.updateCombos(state, dt);
     G.updateEnemies(state, dt);
     G.updateEnemyShots(state, dt);
     G.updateCoins(state, dt);
@@ -507,6 +510,12 @@
           ctx.stroke();
         }
         ctx.globalAlpha = 1;
+      } else if (fx.kind === 'implode') {
+        // 內爆：往中心收縮的圓環
+        ctx.globalAlpha = 1 - k * 0.5;
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(fx.x, fx.y, fx.r * (1 - k), 0, Math.PI * 2); ctx.stroke();
       } else if (fx.kind === 'ring') {
         ctx.globalAlpha = (1 - k) * 0.35;
         ctx.fillStyle = fx.color;
@@ -553,7 +562,10 @@
     ctx.save();
     if (q > 0 && state.mode === 'play' && !state.dial.open) ctx.translate((Math.random() - 0.5) * q * 30, (Math.random() - 0.5) * q * 20);
     G.drawFields(ctx, state);
+    G.drawZones(ctx, state);
     G.drawEnemies(ctx, state);
+    G.drawStorms(ctx, state);
+    G.drawBombs(ctx, state);
     drawCastle();
     drawHelpers();
     G.drawArrows(ctx, state);

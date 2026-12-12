@@ -85,7 +85,7 @@ Game.ARROW_MODS = {
     powerDesc: '爆炸範圍面積 +50%',
     radius: 70, dmgRatio: 0.6, // 範圍半徑隨 power 擴大，傷害 = 箭傷害 × dmgRatio
     onHit(ctx) {
-      const r = this.radius * Math.sqrt(ctx.power);
+      const r = this.radius * Math.sqrt(ctx.power) * (ctx.radiusMul || 1); // 燃燒彈組合會放大範圍
       const hit = [];
       for (const e of Game.queryEnemies(ctx.x, ctx.y, r + 40, Game._near)) {
         const ex = e.x, ey = e.y - e.h / 2;
@@ -156,19 +156,22 @@ Game.ARROW_MODS = {
       const n = this.chains + Math.round((ctx.power - 1) * 2); // 每升一級多跳 1 次
       const hit = ctx.targets.slice();
       const pts = [[ctx.x, ctx.y]];
+      const electro = ctx.combo && ctx.combo.id === 'electrolysis'; // 電解：優先跳向有酸的敵人，傷害 ×2
       let cx = ctx.x, cy = ctx.y;
       for (let i = 0; i < n; i++) {
         let best = null, bd = (i === 0 && !hit.length) ? 90 : this.range;
         for (const e of Game.queryEnemies(cx, cy, this.range + 40, Game._near)) {
           if (hit.includes(e)) continue;
           const d = Math.hypot(e.x - cx, e.y - e.h / 2 - cy);
-          if (d < bd) { bd = d; best = e; }
+          if (d > this.range) continue;
+          const score = electro && e.acid ? d - 120 : d;
+          if (score < bd) { bd = score; best = e; }
         }
         if (!best) break;
         hit.push(best);
         cx = best.x; cy = best.y - best.h / 2;
         pts.push([cx, cy]);
-        Game.damageEnemy(st, best, ctx.damage * this.dmgRatio, 0, '#c9d0ff');
+        Game.damageEnemy(st, best, ctx.damage * this.dmgRatio * (electro && best.acid ? 2 : 1), 0, electro && best.acid ? '#d8ff8a' : '#c9d0ff');
       }
       if (pts.length > 1) {
         st.effects.push({ kind: 'bolt', pts, life: 0.25, max: 0.25, color: this.color });
@@ -366,7 +369,10 @@ Game.triggerHit = function (state, a, x, y, target) {
     Game.damageEnemy(state, target, a.damage, a.vx > 0 ? 1 : -1);
     Game.hitSparks(state, x, y, a.color);
   }
-  const ctx = { state, x, y, arrow: a, damage: a.damage, power: 1, targets: target ? [target] : [] };
+  // 組合效果（combos.js）：兩根指針是某一對屬性時，額外觸發
+  const combo = a.combo === undefined ? (a.combo = Game.comboFor(a.mods)) : a.combo;
+  const ctx = { state, x, y, arrow: a, damage: a.damage, power: 1, targets: target ? [target] : [], first: target, combo };
+  if (combo && combo.before) { ctx.power = Game.comboPower(state, combo); combo.before(ctx); }
   for (const id of a.mods) {
     const m = Game.ARROW_MODS[id];
     if (!m || !m.onHit) continue;
@@ -374,6 +380,7 @@ Game.triggerHit = function (state, a, x, y, target) {
     m.onHit(ctx);
     ctx.targets = ctx.targets.filter(e => !e.dead); // 死掉的就不再受後續效果
   }
+  if (combo && combo.after) { ctx.power = Game.comboPower(state, combo); combo.after(ctx); }
 };
 
 Game.GRAVITY = 900;          // 箭矢拋物線重力（px/s²）

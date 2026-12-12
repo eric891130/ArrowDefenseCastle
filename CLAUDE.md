@@ -44,8 +44,10 @@
 | `enemies.js` | 敵人資料表與行為 |
 | `eras.js` | 時代時間軸、生成規則、Boss 排程 |
 | `ui.js` | HUD、錶盤與商店、結算畫面 |
+| `combos.js` | 屬性組合效果（`Game.COMBOS`）、區域、定時炸彈、雷雲 |
+| `test.js` | 測試模式（網址加 `?test` 才啟用） |
 
-載入順序：`core.js` → `audio.js` → `arrows.js` → `enemies.js` → `eras.js` → `ui.js` → `main.js`（main 最後，負責啟動）。
+載入順序：`core.js` → `audio.js` → `arrows.js` → `enemies.js` → `eras.js` → `combos.js` → `ui.js` → `test.js` → `main.js`（main 最後，負責啟動）。
 
 ## 開發約定
 
@@ -174,6 +176,16 @@
 - 觸控：`touchstart`／`touchmove`／`touchend` 只追蹤第一根手指，手指位置就是瞄準點，按住連發；點擊流程與左鍵共用 `press()`。`G.isTouch` 由 `(pointer: coarse)` 或第一次觸碰判定；觸控時右上角按鈕放大（`Game.TOP_BTN_TOUCH`）、不顯示游標提示，標題畫面改顯示觸控說明，另外多一個全螢幕按鈕（瀏覽器支援時，進入全螢幕後嘗試鎖定橫向）。
 - `index.html`：禁止縮放與捲動（viewport、`touch-action: none`），畫布置中；手機直拿時（例如鎖定了自動旋轉）不再擋住提示橫放，而是把畫布用 CSS 順時針轉 90 度顯示（`main.js` 的 `fit()`、`rotated`），`toCanvas` 會把觸碰座標轉回畫布座標（2026-12-08 使用者在手機上卡在橫放提示後修正）。iOS 在 `touchend` 啟動聲音（`audio.js`）。
 - 尚未在真實手機上測試，只用瀏覽器模擬過。
+
+屬性組合（2026-12-12 使用者要求，先做 10 種；55 種的完整設計在 Claude Docs「矢守魔堡 屬性組合效果設計」https://claude.ai/artifact/9RPHbxGQ6EdK3wxz29shWe ）：
+- 短針、長針是某一對屬性時觸發，不看順序；兩個屬性原本的效果照常，組合是額外的。`Game.COMBOS` 每筆有 `mods`、`name`、`color`、`desc`、`before(ctx)`（屬性觸發前）／`after(ctx)`（觸發後，`ctx.first` 是被射中的那隻）；`ctx.power` 是兩個屬性強化倍率的平均。`Game.triggerHit` 透過 `Game.comboFor` 查詢並快取在箭上（`a.combo`），副射擊手的箭也有。錶盤下方（沒有游標停在屬性上時）顯示「組合技・名稱」與效果。
+- 已做：蒸氣（火＋冰，蒸氣雲 3 秒：減速、燙傷，遠程敵人 `blindT` 射偏）、燃燒彈（火＋爆炸，`ctx.radiusMul` 1.3，地上火海 3 秒）、冰爆（冰＋爆炸，範圍凍結 1 秒）、絕對零度（冰＋時間，凍結 2 秒）、雷暴（爆炸＋雷電，範圍內每隻再跳一道雷）、內爆（爆炸＋重力，`before` 把 190px 內非 Boss 敵人吸到中心）、定時炸彈（爆炸＋時間，2 秒後傷害 ×2、範圍 ×1.5，`state.bombs`）、電解（酸＋雷電，寫在雷電 `onHit` 裡：優先跳向有酸的、傷害 ×2）、雷雲（雷電＋氦氣，`e.stormT` 每秒對下方敵人落雷）、失重（重力＋氦氣，`riseMul`／`fallMul` 3 倍、摔落 ×2.5、落地震波 `slam`）。
+- 新狀態：凍結 `Game.applyFreeze`／`e.freezeT`（Boss 最多 0.5 秒，畫冰塊外框）；區域 `state.zones`（`Game.addZone`，`kind` 為 cloud／flames）。音效 `steam`。
+
+測試模式（2026-12-12 使用者要求，`js/test.js`）：
+- 網址加 `?test`（例如 `index.html?test`、`https://arrowdefensecastle.vercel.app/?test`）才啟用；一般遊玩不受影響。
+- 每次開局（含重新開始）透過 `G.onNewState` 套用：等級 16、解鎖全部屬性與主箭、9999 金幣；預設城堡無敵（包住 `G.damageCastle`）。
+- 左下角面板：直接選組合（設定兩根指針）、生成敵人（地面／一大群／飛行／遠程／Boss／獎勵）、跳到五個時代、開關無敵與自然出怪（包住 `G.updateSpawner`）、清除敵人、+1000 金幣。面板可收合。
 
 ## 發布
 

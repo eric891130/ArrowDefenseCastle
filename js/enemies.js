@@ -181,6 +181,12 @@ Game.applyHeavy = function (e, duration, factor, impactDmg) {
   if (Game.ENEMY_TYPES[e.type].fly && !(e.drop > 0)) e.impactDmg = impactDmg;
 };
 
+// 凍結（組合效果：冰爆、絕對零度）：完全不能移動與攻擊。Boss 最多 0.5 秒
+Game.applyFreeze = function (e, duration) {
+  if (Game.ENEMY_TYPES[e.type].boss) duration = Math.min(duration, 0.5);
+  e.freezeT = Math.max(e.freezeT || 0, duration);
+};
+
 // 時間減慢（時間）：移動與攻擊變慢，和冰凍相乘
 Game.applyTimeSlow = function (e, duration, factor) {
   e.timeT = Math.max(e.timeT || 0, duration);
@@ -267,6 +273,17 @@ function groundDust(state, e) {
   for (let i = 0; i < 6; i++) Game.spawnParticle(state, e.x + (Math.random() - 0.5) * e.w, state.groundY - 2, (Math.random() - 0.5) * 140, -Math.random() * 90, 0.4, '#b8a888', 3);
 }
 
+// 失重落地的震波：傷害周圍地面上的敵人
+function slam(state, src, dmg) {
+  const near = Game._slamNear || (Game._slamNear = []);
+  for (const o of Game.queryEnemies(src.x, state.groundY - 20, 130, near)) {
+    if (o === src || o.dead || Math.abs(o.x - src.x) > 110 || o.y < state.groundY - 30) continue;
+    Game.damageEnemy(state, o, dmg, o.x < src.x ? -1 : 1, '#b6a8ff');
+  }
+  state.effects.push({ kind: 'ring', x: src.x, y: state.groundY - 4, r: 110, life: 0.35, max: 0.35, color: '#b6a8ff' });
+  state.quake = Math.max(state.quake || 0, 0.12);
+}
+
 // ---------- 行為 ----------
 
 Game.updateEnemies = function (state, dt) {
@@ -280,7 +297,10 @@ Game.updateEnemies = function (state, dt) {
     let timeMul = 1, heavyMul = 1;
     if (e.timeT > 0) { e.timeT -= dt; timeMul = e.timeMul; } else e.timeMul = 1;
     if (e.heavyT > 0) { e.heavyT -= dt; heavyMul = e.heavyF; } else e.heavyF = 1;
-    const slowMul = (e.slow ? e.slow.factor : 1) * timeMul * heavyMul;
+    let freezeMul = 1;
+    if (e.freezeT > 0) { e.freezeT -= dt; freezeMul = 0; }
+    if (e.blindT > 0) e.blindT -= dt;
+    const slowMul = (e.slow ? e.slow.factor : 1) * timeMul * heavyMul * freezeMul;
     e.flash = Math.max(0, e.flash - dt);
     e.bob += dt * (t.fly ? 4 : e.speed * slowMul * 0.15);
     // 護盾回復
@@ -294,14 +314,14 @@ Game.updateEnemies = function (state, dt) {
       const maxH = t.boss ? Game.FLOAT.bossMaxLift : Game.FLOAT.maxLift;
       if (e.floatT > 0) {
         e.floatT -= dt;
-        e.lift = Math.min(maxH, e.lift + Game.FLOAT.rise * dt);
+        e.lift = Math.min(maxH, e.lift + Game.FLOAT.rise * (e.riseMul || 1) * dt);
         e.liftV = 0;
         floating = !t.fly;
       } else if (t.fly) {
         e.lift = Math.max(0, e.lift - Game.FLOAT.flyerSink * dt); // 飛行敵人慢慢降回
       } else {
         floating = true;
-        e.liftV += Game.FLOAT.fall * dt;
+        e.liftV += Game.FLOAT.fall * (e.fallMul || 1) * dt;
         e.lift -= e.liftV * dt;
         if (e.lift <= 0) {
           e.lift = 0;
@@ -310,7 +330,8 @@ Game.updateEnemies = function (state, dt) {
             Game.damageEnemy(state, e, e.fallDmg, 0, Game.ARROW_MODS.helium.color);
             groundDust(state, e);
           }
-          e.fallDmg = 0;
+          if (e.slamDmg > 0) slam(state, e, e.slamDmg); // 失重：落地震波
+          e.fallDmg = 0; e.slamDmg = 0; e.riseMul = 0; e.fallMul = 0;
           if (e.dead) continue;
         }
       }
@@ -431,7 +452,11 @@ function fireShot(state, e, t) {
   const sx = e.x - e.side * e.w * 0.4, sy = e.y - e.h * 0.6;
   const tx = c.x + e.side * 40, ty = c.y - 70 - Math.random() * 50;
   const d = Math.hypot(tx - sx, ty - sy) || 1;
-  state.eshots.push({ x: sx, y: sy, vx: (tx - sx) / d * Game.SHOT_SPEED, vy: (ty - sy) / d * Game.SHOT_SPEED, life: d / Game.SHOT_SPEED, dmg: t.damage, color: t.shot.color, size: t.shot.size, dead: false });
+  // 被蒸氣遮住視線：往上亂射，打不到城堡
+  const miss = e.blindT > 0;
+  const my = miss ? ty - 220 - Math.random() * 120 : ty;
+  const dm = Math.hypot(tx - sx, my - sy) || 1;
+  state.eshots.push({ x: sx, y: sy, vx: (tx - sx) / dm * Game.SHOT_SPEED, vy: (my - sy) / dm * Game.SHOT_SPEED, life: (miss ? 1.6 : 1) * dm / Game.SHOT_SPEED, dmg: t.damage, color: t.shot.color, size: t.shot.size, dead: false, miss });
 }
 
 Game.updateEnemyShots = function (state, dt) {
@@ -440,6 +465,7 @@ Game.updateEnemyShots = function (state, dt) {
     s.life -= dt;
     if (s.life <= 0) {
       s.dead = true;
+      if (s.miss) continue; // 射偏了
       Game.damageCastle(state, s.dmg);
       for (let i = 0; i < 4; i++) Game.spawnParticle(state, s.x, s.y, (Math.random() - 0.5) * 120, -Math.random() * 100, 0.3, s.color, 3);
     }
@@ -520,6 +546,16 @@ Game.drawEnemies = function (ctx, state) {
       ctx.globalAlpha = 0.4;
       ctx.fillStyle = Game.ARROW_MODS.ice.color;
       ctx.beginPath(); ctx.ellipse(0, -e.h / 2, e.w / 2 + 2, e.h / 2 + 2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    // 凍結：冰塊外框
+    if (e.freezeT > 0) {
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = '#d8f6ff';
+      ctx.fillRect(-e.w / 2 - 4, -e.h - 4, e.w + 8, e.h + 6);
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
+      ctx.strokeRect(-e.w / 2 - 4, -e.h - 4, e.w + 8, e.h + 6);
       ctx.globalAlpha = 1;
     }
     // 時間減慢：金色；變重：紫色；腐蝕：綠色
