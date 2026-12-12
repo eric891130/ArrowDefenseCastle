@@ -703,7 +703,7 @@ function drawComboPanel(ctx, state) {
       ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
       ctx.beginPath(); ctx.arc(p.x + pad + 14, y + 12, 13, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       ctx.font = '14px sans-serif'; ctx.fillStyle = '#778';
-      ctx.fillText(`${r.label}：未設定`, p.x + pad + 40, y + 17);
+      ctx.fillText('未設定', p.x + pad + 40, y + 17);
       y += 34; continue;
     }
     const m = Game.ARROW_MODS[r.id];
@@ -714,9 +714,6 @@ function drawComboPanel(ctx, state) {
     ctx.textAlign = 'left';
     ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = m.color;
     ctx.fillText(m.name, p.x + pad + 40, y + 12);
-    const nameW = ctx.measureText(m.name).width;
-    ctx.font = '12px sans-serif'; ctx.fillStyle = '#8a93a6';
-    ctx.fillText(r.label, p.x + pad + 40 + nameW + 8, y + 12);
     ctx.font = '13px sans-serif'; ctx.fillStyle = '#b8c0d0';
     const n = wrapText(ctx, m.desc, p.x + pad + 40, y + 31, tw, 18);
     y += 30 + n * 18;
