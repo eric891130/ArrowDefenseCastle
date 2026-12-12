@@ -103,7 +103,7 @@ Game.ARROW_MODS = {
   },
   // ---- 物理屬性（里程碑 6） ----
   gravity: {
-    name: '重力', color: '#9b5cff', batch: 3, unlockLevel: 10,
+    name: '重力', color: '#9b5cff', batch: 3, unlockLevel: 13,
     desc: '命中的敵人變重、減速 40%；飛行敵人會墜落到地面並受到撞擊傷害',
     powerDesc: '變重持續時間 +50%',
     duration: 3, factor: 0.6, impactRatio: 1.5, // 墜地傷害 = 箭傷害 × impactRatio × power
@@ -112,7 +112,7 @@ Game.ARROW_MODS = {
     },
   },
   helium: {
-    name: '氦氣', color: '#8fd3ff', batch: 3, unlockLevel: 13,
+    name: '氦氣', color: '#8fd3ff', batch: 3, unlockLevel: 10,
     desc: '命中的敵人持續上浮 2 秒：地面敵人浮空時不能移動與攻擊，落地受摔落傷害；飛行敵人照常行動',
     powerDesc: '上浮時間與摔落傷害 +50%',
     duration: 2, fallRatio: 1.5, // 摔落傷害 = 箭傷害 × fallRatio × power
@@ -338,7 +338,7 @@ Game.drawEmbers = function (ctx, state) {
 // 時鐘轉盤上的排列順序（含尚未實作的屬性，顯示為未開放）
 // 12 格對應時鐘的 12 個鐘點（第 0 格 = 12 點）；null 為之後新增屬性的空位
 // 依解鎖等級排列（使用者要求）：火焰 2、冰凍 4、鉛 5、爆炸 6、酸 7、雷電 9、重力 10、傳送 11、場 12、氦氣 13、魅惑 14、時間 16
-Game.DIAL_ORDER = ['fire', 'ice', 'lead', 'explode', 'acid', 'lightning', 'gravity', 'teleport', 'field', 'helium', 'charm', 'time'];
+Game.DIAL_ORDER = ['fire', 'ice', 'lead', 'explode', 'acid', 'lightning', 'helium', 'teleport', 'field', 'gravity', 'charm', 'time'];
 Game._near = []; // 範圍查詢共用的暫存陣列
 Game.MAX_MODS_PER_ARROW = 2; // 短針 + 長針
 

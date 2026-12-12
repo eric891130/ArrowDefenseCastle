@@ -303,6 +303,104 @@ const MOD_ICONS = {
     ctx.beginPath(); ctx.moveTo(-4, 10); ctx.lineTo(4, 10); ctx.lineTo(0, 5); ctx.closePath(); ctx.fill();
   },
 };
+// ---------- 組合技圖示（55 種，2026-12-12）：深色圖形畫在組合顏色的圓上，座標約 ±13 ----------
+const CI = {
+  poly(c, pts, stroke) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); stroke ? c.stroke() : c.fill(); },
+  line(c, pts, w) { c.lineWidth = w || 2; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); },
+  dot(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); },
+  ring(c, x, y, r, w) { c.lineWidth = w || 2; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke(); },
+  mini(c, id, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); MOD_ICONS[id](c); c.restore(); },
+  flame(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); MOD_ICONS.fire(c); c.restore(); },
+  bolt(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); MOD_ICONS.lightning(c); c.restore(); },
+  heart(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); MOD_ICONS.charm(c); c.restore(); },
+  drop(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.moveTo(0, -10); c.bezierCurveTo(-3, -4, -7, 0, -7, 4); c.arc(0, 4, 7, Math.PI, 0, true); c.bezierCurveTo(7, 0, 3, -4, 0, -10); c.fill(); c.restore(); },
+  cloud(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.arc(-6, 2, 5, 0, Math.PI * 2); c.arc(0, -2, 7, 0, Math.PI * 2); c.arc(7, 2, 5, 0, Math.PI * 2); c.fill(); c.fillRect(-6, 2, 13, 5); c.restore(); },
+  bomb(c, x, y, r) { CI.dot(c, x, y, r); CI.line(c, [[x + r * 0.6, y - r * 0.6], [x + r * 0.9, y - r * 1.1], [x + r * 1.3, y - r * 1.2]], 2); },
+  arrow(c, x1, y1, x2, y2, w) { CI.line(c, [[x1, y1], [x2, y2]], w || 2.5); const a = Math.atan2(y2 - y1, x2 - x1); CI.poly(c, [[x2 + Math.cos(a) * 3, y2 + Math.sin(a) * 3], [x2 + Math.cos(a + 2.4) * 6, y2 + Math.sin(a + 2.4) * 6], [x2 + Math.cos(a - 2.4) * 6, y2 + Math.sin(a - 2.4) * 6]]); },
+  star(c, x, y, r1, r2, n) { c.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n, r = i % 2 ? r2 : r1; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.closePath(); c.fill(); },
+  portal(c, x, y, rx, ry) { c.lineWidth = 2.5; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.stroke(); },
+};
+const COMBO_ICONS = {
+  steam(c) { CI.cloud(c, 0, 5, 1.1); for (const x of [-5, 0, 5]) CI.line(c, [[x, -2], [x - 2, -6], [x + 1, -9], [x - 1, -13]], 1.8); },
+  firebomb(c) { CI.bomb(c, -2, 3, 9); CI.flame(c, 9, -9, 0.35); },
+  iceburst(c) { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; CI.poly(c, [[Math.cos(a) * 13, Math.sin(a) * 13], [Math.cos(a + 0.35) * 5, Math.sin(a + 0.35) * 5], [Math.cos(a - 0.35) * 5, Math.sin(a - 0.35) * 5]]); } CI.dot(c, 0, 0, 4); },
+  absolutezero(c, bg) { c.fillRect(-3, -13, 6, 18); CI.dot(c, 0, 7, 6); c.fillStyle = bg; c.fillRect(-1, -11, 2, 14); CI.dot(c, 0, 7, 3); c.fillStyle = '#1a1a1a'; for (const y of [-9, -5, -1]) CI.line(c, [[4, y], [7, y]], 1.5); },
+  thunderstorm(c) { CI.star(c, 0, 1, 9, 4, 8); CI.bolt(c, -9, -8, 0.4); CI.bolt(c, 9, -8, 0.4); CI.bolt(c, 0, 11, 0.35); },
+  implosion(c) { for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; CI.arrow(c, Math.cos(a) * 13, Math.sin(a) * 13, Math.cos(a) * 6, Math.sin(a) * 6, 2.2); } CI.dot(c, 0, 0, 3); },
+  timebomb(c, bg) { CI.bomb(c, -1, 2, 10); c.strokeStyle = bg; c.fillStyle = bg; CI.ring(c, -1, 2, 6, 1.5); CI.line(c, [[-1, 2], [-1, -2]], 1.5); CI.line(c, [[-1, 2], [2, 3]], 1.5); },
+  electrolysis(c, bg) { CI.drop(c, 0, 2, 1.25); c.fillStyle = bg; CI.bolt(c, 0, 5, 0.5); },
+  thundercloud(c) { CI.cloud(c, 0, -5, 1.2); CI.bolt(c, 0, 8, 0.45); },
+  weightless(c) { CI.dot(c, 0, 0, 5); CI.arrow(c, -9, 6, -9, -10, 2.2); CI.arrow(c, 9, -6, 9, 10, 2.2); },
+  molten(c) { CI.poly(c, [[-5, -11], [5, -11], [9, -1], [-9, -1]]); for (const [x, l] of [[-6, 9], [0, 12], [6, 7]]) { CI.line(c, [[x, -1], [x, l - 2]], 3); CI.dot(c, x, l, 2.2); } },
+  toxicsmoke(c, bg) { CI.dot(c, 0, -2, 9); c.fillRect(-5, 5, 10, 6); c.fillStyle = bg; CI.dot(c, -3.5, -2, 2.6); CI.dot(c, 3.5, -2, 2.6); c.fillRect(-2, 7, 1.5, 4); c.fillRect(1, 7, 1.5, 4); },
+  plasma(c, bg) { CI.dot(c, 0, 0, 11); c.fillStyle = bg; CI.bolt(c, 0, 0, 0.62); c.strokeStyle = '#1a1a1a'; CI.ring(c, 0, 0, 13, 1.2); },
+  meteor(c) { CI.dot(c, 5, 5, 7); CI.line(c, [[0, 0], [-12, -12]], 3); CI.line(c, [[4, -3], [-6, -13]], 2); CI.line(c, [[-3, 4], [-13, -6]], 2); },
+  firegate(c) { CI.portal(c, 0, 2, 11, 7); CI.flame(c, 0, -2, 0.62); },
+  hotair(c) { c.beginPath(); c.arc(0, -4, 9, Math.PI, 0); c.lineTo(4, 6); c.lineTo(-4, 6); c.closePath(); c.fill(); c.fillRect(-3, 9, 6, 4); CI.line(c, [[-4, 6], [-3, 9]], 1); CI.line(c, [[4, 6], [3, 9]], 1); },
+  passion(c) { CI.heart(c, 0, 4, 0.75); CI.flame(c, -6, -7, 0.4); CI.flame(c, 6, -7, 0.4); CI.flame(c, 0, -10, 0.35); },
+  eternalflame(c) {
+    CI.flame(c, 0, -4, 0.62);
+    c.lineWidth = 2; c.beginPath();
+    for (let i = 0; i <= 40; i++) { const t = i / 40 * Math.PI * 2, k = 1 + Math.sin(t) ** 2; c.lineTo(9 * Math.cos(t) / k, 9 + 9 * Math.sin(t) * Math.cos(t) / k); }
+    c.stroke();
+  },
+  icicle(c) { CI.poly(c, [[-9, -12], [9, -12], [0, 13]]); CI.poly(c, [[-11, -12], [-5, -12], [-8, 0]]); },
+  brittle(c, bg) { CI.poly(c, [[0, -12], [11, -6], [11, 6], [0, 12], [-11, 6], [-11, -6]]); c.strokeStyle = bg; CI.line(c, [[-2, -12], [1, -4], [-3, 1], [2, 6], [0, 12]], 2); CI.line(c, [[-3, 1], [-11, 3]], 1.6); },
+  superconduct(c) { CI.bolt(c, -2, 1, 0.8); CI.mini(c, 'ice', 8, -8, 0.42); },
+  iceberg(c) { CI.poly(c, [[-9, 0], [-3, -12], [2, -6], [6, -10], [10, 0]]); c.globalAlpha = 0.45; CI.poly(c, [[-11, 3], [12, 3], [6, 13], [-6, 12]]); c.globalAlpha = 1; CI.line(c, [[-13, 1.5], [13, 1.5]], 1.2); },
+  frostgate(c) { CI.mini(c, 'teleport', 0, 0, 1); CI.mini(c, 'ice', 8, 8, 0.32); },
+  icesculpture(c, bg) { c.fillRect(-9, -7, 18, 18); c.strokeStyle = bg; CI.line(c, [[-5, -3], [-1, -3]], 2); CI.line(c, [[-5, -3], [-5, 2]], 2); c.strokeStyle = '#1a1a1a'; CI.line(c, [[0, -7], [0, -13]], 1.5); CI.dot(c, 0, -13, 1.5); },
+  frozenheart(c, bg) { CI.heart(c, 0, 0, 1.05); c.fillStyle = bg; c.strokeStyle = bg; CI.mini(c, 'ice', 0, -1, 0.42); },
+  shrapnel(c) { CI.dot(c, 0, 0, 5); for (let i = 0; i < 7; i++) { const a = i * Math.PI * 2 / 7 + 0.3; c.save(); c.translate(Math.cos(a) * 10, Math.sin(a) * 10); c.rotate(a); CI.poly(c, [[3, 0], [-2, -2], [-2, 2]]); c.restore(); } },
+  leadpoison(c, bg) { c.fillRect(-3, -13, 6, 5); CI.poly(c, [[-3, -8], [3, -8], [10, 10], [-10, 10]]); c.fillStyle = bg; CI.drop(c, 0, 3, 0.55); },
+  lightningrod(c) { c.fillRect(-1.5, -4, 3, 17); CI.poly(c, [[0, -8], [3, -3], [-3, -3]]); c.fillRect(-7, 11, 14, 2); CI.bolt(c, 7, -7, 0.45); },
+  crushweight(c) { CI.mini(c, 'lead', 0, -3, 0.85); c.fillRect(-13, 10, 26, 2.5); CI.line(c, [[-12, 6], [-9, 8]], 1.5); CI.line(c, [[12, 6], [9, 8]], 1.5); },
+  anchor(c) { CI.ring(c, 0, -10, 3, 2); CI.line(c, [[0, -7], [0, 11]], 2.5); CI.line(c, [[-6, -3], [6, -3]], 2.5); c.lineWidth = 2.5; c.beginPath(); c.arc(0, 2, 10, 0.25, Math.PI - 0.25); c.stroke(); CI.poly(c, [[-11, 2], [-7, 6], [-12, 7]]); CI.poly(c, [[11, 2], [7, 6], [12, 7]]); },
+  ballast(c) { c.beginPath(); c.ellipse(0, -7, 6, 7, 0, 0, Math.PI * 2); c.fill(); CI.line(c, [[0, 0], [0, 5]], 1.2); CI.poly(c, [[-4, 5], [4, 5], [7, 13], [-7, 13]]); },
+  heavylove(c) { CI.heart(c, 0, -2, 0.85); c.fillRect(-12, 10, 24, 2.5); CI.line(c, [[-12, 5], [-9, 7]], 1.5); CI.line(c, [[12, 5], [9, 7]], 1.5); },
+  sluggish(c, bg) { CI.dot(c, 2, -1, 8); c.strokeStyle = bg; c.lineWidth = 1.6; c.beginPath(); for (let i = 0; i <= 30; i++) { const a = i * 0.4, r = 1 + i * 0.2; c.lineTo(2 + Math.cos(a) * r, -1 + Math.sin(a) * r); } c.stroke(); c.fillStyle = '#1a1a1a'; c.fillRect(-12, 7, 24, 4); CI.line(c, [[-10, 7], [-12, 1]], 1.5); CI.line(c, [[-8, 7], [-8, 1]], 1.5); },
+  acidbomb(c, bg) { CI.bomb(c, -1, 2, 10); c.fillStyle = bg; CI.drop(c, -1, 2, 0.6); },
+  rift(c) { CI.poly(c, [[-1, -13], [4, -6], [0, -3], [5, 3], [1, 6], [3, 13], [-3, 6], [0, 2], [-5, -3], [-1, -6]]); },
+  blastwave(c) { CI.dot(c, 0, 9, 3.5); c.lineWidth = 2.2; for (const r of [7, 12, 17]) { c.beginPath(); c.arc(0, 9, r, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); } },
+  frenzy(c) { for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 - Math.PI / 2; CI.heart(c, Math.cos(a) * 7, Math.sin(a) * 7 + 1, 0.42); } c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 12, 0.2, 1.4); c.stroke(); c.beginPath(); c.arc(0, 0, 12, Math.PI + 0.2, Math.PI + 1.4); c.stroke(); },
+  acidswamp(c) { c.beginPath(); c.ellipse(0, 7, 13, 5, 0, 0, Math.PI * 2); c.fill(); CI.ring(c, -4, -3, 3, 1.8); CI.ring(c, 4, -8, 2.2, 1.6); CI.ring(c, 6, 0, 1.6, 1.4); },
+  dissolve(c) { c.beginPath(); c.moveTo(0, -12); c.lineTo(10, -8); c.lineTo(10, 0); c.quadraticCurveTo(9, 8, 0, 12); c.quadraticCurveTo(-9, 8, -10, 0); c.lineTo(-10, -8); c.closePath(); c.fill(); for (const [x, y] of [[-6, 11], [4, 13]]) CI.drop(c, x, y, 0.3); },
+  acidrain(c) { CI.cloud(c, 0, -6, 1.15); for (const [x, y] of [[-7, 7], [0, 11], [7, 7]]) CI.drop(c, x, y, 0.35); },
+  corrosivekiss(c, bg) { c.beginPath(); c.moveTo(-12, 0); c.quadraticCurveTo(-6, -9, 0, -4); c.quadraticCurveTo(6, -9, 12, 0); c.quadraticCurveTo(0, 12, -12, 0); c.fill(); c.strokeStyle = bg; CI.line(c, [[-10, 0], [0, 2], [10, 0]], 1.5); c.fillStyle = '#1a1a1a'; CI.drop(c, 4, 11, 0.3); },
+  fastcorrode(c) { CI.drop(c, 4, 1, 1.05); for (const y of [-4, 1, 6]) CI.line(c, [[-13, y], [-6, y]], 2); },
+  magstorm(c, bg) { c.lineWidth = 6; c.lineCap = 'butt'; c.beginPath(); c.arc(0, -2, 8, 0, Math.PI, true); c.stroke(); c.fillRect(-11, -2, 6, 8); c.fillRect(5, -2, 6, 8); c.fillStyle = bg; c.fillRect(-11, 3, 6, 3); c.fillRect(5, 3, 6, 3); c.fillStyle = '#1a1a1a'; CI.bolt(c, 0, 8, 0.38); },
+  blinkchain(c) { CI.portal(c, -8, 0, 4, 9); CI.portal(c, 8, 0, 4, 9); CI.line(c, [[-5, -4], [-1, 2], [1, -2], [5, 4]], 2.2); },
+  telepathy(c) { CI.dot(c, 0, 0, 5); c.lineWidth = 2; for (const r of [8, 12]) { c.beginPath(); c.arc(0, 0, r, -0.7, 0.7); c.stroke(); c.beginPath(); c.arc(0, 0, r, Math.PI - 0.7, Math.PI + 0.7); c.stroke(); } },
+  echo(c) { c.globalAlpha = 0.4; CI.bolt(c, 5, -1, 0.85); c.globalAlpha = 1; CI.bolt(c, -4, 1, 0.85); },
+  skyfall(c) { CI.portal(c, 0, -10, 9, 3); CI.arrow(c, 0, -6, 0, 6, 3); c.fillRect(-12, 10, 24, 2.5); },
+  attraction(c) { CI.heart(c, 0, 0, 0.55); CI.arrow(c, -13, 0, -8, 0, 2); CI.arrow(c, 13, 0, 8, 0, 2); CI.arrow(c, 0, 13, 0, 8, 2); },
+  stasis(c) { CI.ring(c, 0, 0, 11, 2.5); c.fillRect(-5, -5, 3.5, 10); c.fillRect(1.5, -5, 3.5, 10); },
+  skyport(c) { CI.portal(c, 0, -9, 9, 3); CI.arrow(c, 0, 12, 0, -3, 3); },
+  infiltrator(c, bg) { c.beginPath(); c.moveTo(-13, -4); c.quadraticCurveTo(0, -9, 13, -4); c.quadraticCurveTo(12, 6, 3, 4); c.lineTo(0, 1); c.lineTo(-3, 4); c.quadraticCurveTo(-12, 6, -13, -4); c.fill(); c.fillStyle = bg; c.beginPath(); c.ellipse(-6, -1, 3.5, 2.2, 0, 0, Math.PI * 2); c.ellipse(6, -1, 3.5, 2.2, 0, 0, Math.PI * 2); c.fill(); },
+  rewind(c) { CI.poly(c, [[-12, 0], [0, -9], [0, 9]]); CI.poly(c, [[0, 0], [12, -9], [12, 9]]); },
+  lovebubble(c) { CI.heart(c, 0, -4, 0.85); CI.line(c, [[0, 6], [-2, 9], [1, 13]], 1.4); },
+  slowmo(c, bg) { c.beginPath(); c.arc(0, 2, 9, Math.PI, 0); c.fill(); c.fillRect(-11, 2, 22, 2); CI.dot(c, 11, 0, 3); c.fillRect(-7, 4, 3, 5); c.fillRect(4, 4, 3, 5); c.strokeStyle = bg; CI.line(c, [[-5, -3], [0, -6], [5, -3]], 1.4); CI.line(c, [[0, -6], [0, 1]], 1.4); },
+  eternallove(c) {
+    c.lineWidth = 2.5; c.beginPath();
+    for (let i = 0; i <= 50; i++) { const t = i / 50 * Math.PI * 2, k = 1 + Math.sin(t) ** 2; c.lineTo(12 * Math.cos(t) / k, 12 * Math.sin(t) * Math.cos(t) / k); }
+    c.stroke(); CI.heart(c, 0, -1, 0.4);
+  },
+};
+// 畫組合技圖示：r 是外圓半徑
+function drawComboIcon(ctx, combo, x, y, r) {
+  const f = COMBO_ICONS[combo.id];
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = combo.color;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  if (f) {
+    ctx.scale(r / 17, r / 17);
+    ctx.fillStyle = '#1a1a1a'; ctx.strokeStyle = '#1a1a1a';
+    f(ctx, combo.color);
+  }
+  ctx.restore();
+}
+Game.drawComboIcon = drawComboIcon;
 function drawModIcon(ctx, id, x, y, color) {
   const f = MOD_ICONS[id];
   if (!f) return;
@@ -585,7 +683,7 @@ function drawComboPanel(ctx, state) {
   let h = 58;
   for (const r of rows) h += r.id ? 30 + lines(Game.ARROW_MODS[r.id].desc) * 18 : 34;
   ctx.font = '14px sans-serif';
-  const comboH = combo ? 44 + lines(combo.desc) * 20 : 40;
+  const comboH = combo ? 64 + lines(combo.desc) * 20 : 40;
   h += comboH + 14;
   // 外框
   ctx.fillStyle = '#141a26';
@@ -634,12 +732,14 @@ function drawComboPanel(ctx, state) {
     ctx.fillStyle = combo.color; ctx.globalAlpha = 0.12;
     ctx.fillRect(p.x + 6, y - 4, p.w - 12, comboH);
     ctx.globalAlpha = 1;
+    drawComboIcon(ctx, combo, p.x + pad + 20, y + 24, 22);
+    ctx.textAlign = 'left';
     ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#c9b27a';
-    ctx.fillText('組合技', p.x + pad, y + 18);
+    ctx.fillText('組合技', p.x + pad + 52, y + 14);
     ctx.font = 'bold 20px sans-serif'; ctx.fillStyle = combo.color;
-    ctx.fillText(combo.name, p.x + pad + 52, y + 19);
+    ctx.fillText(combo.name, p.x + pad + 52, y + 38);
     ctx.font = '14px sans-serif'; ctx.fillStyle = '#e4e4e4';
-    wrapText(ctx, combo.desc, p.x + pad, y + 44, p.w - pad * 2, 20);
+    wrapText(ctx, combo.desc, p.x + pad, y + 70, p.w - pad * 2, 20);
   } else {
     ctx.font = '14px sans-serif'; ctx.fillStyle = '#778';
     const msg = !(hands[0] && hands[1]) ? '設定兩根指針可觸發組合技'
@@ -709,14 +809,29 @@ Game.drawDial = function (ctx, state) {
     centerText(ctx, m.desc, d.x, d.y + d.outer + 51, '14px sans-serif', '#ddd');
   }
   // 指針：短針粗短、長針細長
+  // 指針畫成箭：箭身＋三角箭頭＋尾端羽毛
   const drawHand = (id, len, width, color) => {
     let a = -Math.PI / 2;
     if (id) a = Game.dialSlotAngle(Game.DIAL_ORDER.indexOf(id));
-    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + Math.cos(a) * len, d.y + Math.sin(a) * len); ctx.stroke();
+    const head = 10 + width * 2.2, hw = 5 + width * 1.1;
+    ctx.save();
+    ctx.translate(d.x, d.y); ctx.rotate(a);
+    ctx.fillStyle = color; ctx.strokeStyle = color;
+    ctx.lineWidth = width; ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.moveTo(-d.inner * 0.2, 0); ctx.lineTo(len - head + 2, 0); ctx.stroke();
+    // 箭頭
+    ctx.beginPath(); ctx.moveTo(len, 0); ctx.lineTo(len - head, -hw); ctx.lineTo(len - head * 0.72, 0); ctx.lineTo(len - head, hw); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+    // 羽毛（藏在中心圓外側一點點）
+    const tail = d.inner + 6;
+    ctx.fillStyle = color; ctx.globalAlpha = 0.85;
+    for (const sgn of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(tail + 16, 0); ctx.lineTo(tail + 4, sgn * (hw + 1)); ctx.lineTo(tail - 4, sgn * (hw + 1)); ctx.lineTo(tail + 4, 0); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
   };
-  drawHand(hands[0], d.r * 0.64, 9, hands[0] ? Game.ARROW_MODS[hands[0]].color : 'rgba(255,255,255,0.25)');
-  drawHand(hands[1], d.r * 0.86, 4, hands[1] ? Game.ARROW_MODS[hands[1]].color : 'rgba(255,255,255,0.25)');
+  drawHand(hands[0], d.r * 0.72, 7, hands[0] ? Game.ARROW_MODS[hands[0]].color : 'rgba(255,255,255,0.25)');
+  drawHand(hands[1], d.r * 0.88, 3.5, hands[1] ? Game.ARROW_MODS[hands[1]].color : 'rgba(255,255,255,0.25)');
   // 中心：目前的主箭（點擊切換）
   const type = Game.ARROW_TYPES[state.loadout.type];
   const many = state.unlockedTypes.length > 1;
