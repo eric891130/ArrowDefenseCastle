@@ -20,7 +20,7 @@
       eraIdx: 0, boss: null, nextBoss: 0, endless: false, rewardTimer: 0, rewardEra: 0, eraRewards: 0, castleGlow: 0, splitT: 0, // 時代流程（見 eras.js）
       castle: { x: W / 2, y: GROUND_Y, hp: CASTLE.maxHp, maxHp: CASTLE.maxHp, shake: 0 },
       mouse,
-      arrows: [], enemies: [], particles: [], floaters: [], effects: [], coins: [], eshots: [], embers: [], fields: [], zones: [], bombs: [],
+      arrows: [], enemies: [], particles: [], floaters: [], effects: [], coins: [], eshots: [], embers: [], fields: [], zones: [], bombs: [], echoes: [],
       gold: 0, goldFlash: 0, // 局內金幣（用來在轉盤強化屬性）
       // 目前的箭：主箭 + [短針屬性, 長針屬性]（null = 空），短針先觸發
       loadout: { type: 'basic', mods: [null, null] },

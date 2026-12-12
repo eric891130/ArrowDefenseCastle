@@ -143,7 +143,8 @@ Game.ARROW_MODS = {
     powerDesc: '腐蝕增傷 +50%',
     duration: 4, vuln: 0.15, maxStacks: 3, dpsRatio: 0.2,
     onHit(ctx) {
-      for (const e of ctx.targets) Game.applyAcid(e, this.duration, this.vuln * ctx.power, this.maxStacks, ctx.damage * this.dpsRatio);
+      const max = ctx.combo && ctx.combo.acidStacks || this.maxStacks; // 鉛毒組合：上限 5 層
+      for (const e of ctx.targets) Game.applyAcid(e, this.duration, this.vuln * ctx.power, max, ctx.damage * this.dpsRatio);
     },
   },
   lightning: {
@@ -153,17 +154,19 @@ Game.ARROW_MODS = {
     chains: 3, range: 160, dmgRatio: 0.45, // 每跳傷害 = 箭傷害 × dmgRatio
     onHit(ctx) {
       const st = ctx.state;
-      const n = this.chains + Math.round((ctx.power - 1) * 2); // 每升一級多跳 1 次
+      const cb = ctx.combo || {};
+      const n = this.chains + Math.round((ctx.power - 1) * 2) + (cb.chainBonus || 0); // 每升一級多跳 1 次
+      const range = this.range * (cb.rangeMul || 1); // 超導、閃現連鎖組合會加大距離
       const hit = ctx.targets.slice();
       const pts = [[ctx.x, ctx.y]];
       const electro = ctx.combo && ctx.combo.id === 'electrolysis'; // 電解：優先跳向有酸的敵人，傷害 ×2
       let cx = ctx.x, cy = ctx.y;
       for (let i = 0; i < n; i++) {
-        let best = null, bd = (i === 0 && !hit.length) ? 90 : this.range;
-        for (const e of Game.queryEnemies(cx, cy, this.range + 40, Game._near)) {
+        let best = null, bd = (i === 0 && !hit.length) ? 90 : range;
+        for (const e of Game.queryEnemies(cx, cy, range + 40, Game._near)) {
           if (hit.includes(e)) continue;
           const d = Math.hypot(e.x - cx, e.y - e.h / 2 - cy);
-          if (d > this.range) continue;
+          if (d > range) continue;
           const score = electro && e.acid ? d - 120 : d;
           if (score < bd) { bd = score; best = e; }
         }
@@ -171,7 +174,9 @@ Game.ARROW_MODS = {
         hit.push(best);
         cx = best.x; cy = best.y - best.h / 2;
         pts.push([cx, cy]);
-        Game.damageEnemy(st, best, ctx.damage * this.dmgRatio * (electro && best.acid ? 2 : 1), 0, electro && best.acid ? '#d8ff8a' : '#c9d0ff');
+        let k = electro && best.acid ? 2 : 1;
+        if (cb.slowBonus && (best.slow || best.freezeT > 0)) k *= cb.slowBonus; // 超導：打減速中的敵人
+        Game.damageEnemy(st, best, ctx.damage * this.dmgRatio * k, 0, electro && best.acid ? '#d8ff8a' : '#c9d0ff');
       }
       if (pts.length > 1) {
         st.effects.push({ kind: 'bolt', pts, life: 0.25, max: 0.25, color: this.color });
@@ -188,7 +193,9 @@ Game.ARROW_MODS = {
     airChance: 0.4, fallRatio: 1.5,
     onHit(ctx) {
       const air = Math.min(0.9, this.airChance * ctx.power);
-      for (const e of ctx.targets) Game.teleportEnemy(ctx.state, e, ctx.damage * this.fallRatio * ctx.power, air);
+      const opt = ctx.combo && ctx.combo.tp; // 組合：傳到最遠／畫面邊緣／最高空
+      const fall = ctx.damage * this.fallRatio * ctx.power * (opt && opt.fallMul || 1);
+      for (const e of ctx.targets) Game.teleportEnemy(ctx.state, e, fall, air, opt);
     },
   },
   field: {
@@ -406,6 +413,11 @@ Game.aimVelocity = function (ox, oy, tx, ty, speed, gravity) {
 };
 
 Game.createArrow = function (type, mods, ox, oy, vx, vy, damage, hits, gravity) {
+  const a = makeArrow(type, mods, ox, oy, vx, vy, damage, hits, gravity);
+  if (a.combo && a.combo.onCreate) a.combo.onCreate(a); // 組合效果：射出時改變箭（例如冰錐多穿 2 隻）
+  return a;
+};
+function makeArrow(type, mods, ox, oy, vx, vy, damage, hits, gravity) {
   const t = Game.ARROW_TYPES[type];
   mods = mods.filter(Boolean); // 指針可能是空的
   // 箭頭顏色取第一個屬性的顏色，方便辨識
@@ -417,6 +429,7 @@ Game.createArrow = function (type, mods, ox, oy, vx, vy, damage, hits, gravity) 
     stuck: false, life: Game.ARROW_STUCK_TIME, dead: false,
     g: gravity || Game.GRAVITY, // 鉛箭的重力較大
     homing: !!t.homing, homeT: t.homing ? Game.HOMING.time : 0, target: null,
+    combo: Game.comboFor ? Game.comboFor(mods) : null,
   };
 };
 

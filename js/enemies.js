@@ -96,6 +96,7 @@ Game.damageEnemy = function (state, e, dmg, dir, color) {
   const t = Game.ENEMY_TYPES[e.type];
   // 腐蝕（酸）：無視裝甲，且每層增傷
   if (e.acid) dmg *= 1 + e.acid.vuln * e.acid.stacks;
+  if (e.brittleT > 0 && e.acid && (e.slow || e.freezeT > 0)) dmg *= 1.5; // 組合：脆化
   else if (t.armor) dmg = Math.max(dmg * 0.25, dmg - t.armor);
   e.shieldWait = Game.SHIELD_DELAY;
   // 護盾先吸收
@@ -213,18 +214,21 @@ Game.applyCharm = function (e, duration) {
 
 // 傳送：瞬間移到同一側隨機距離（120～620px）；地面敵人有機率被傳到空中再摔下（受 fallDmg）
 Game.TELEPORT = { minD: 120, maxD: 620, airChance: 0.4, airMin: 80, airMax: 260, cooldown: 1 };
-Game.teleportEnemy = function (state, e, fallDmg, airChance) {
+// opt（組合效果）：far 傳到最遠、edge 傳回畫面邊緣、high 一定傳到最高的空中
+Game.teleportEnemy = function (state, e, fallDmg, airChance, opt) {
+  opt = opt || {};
   const t = Game.ENEMY_TYPES[e.type];
   if (t.boss || e.tpCd > 0) return;
   const c = state.castle, T = Game.TELEPORT;
   const color = Game.ARROW_MODS.teleport.color;
   for (let i = 0; i < 10; i++) Game.spawnParticle(state, e.x + (Math.random() - 0.5) * e.w, e.y - Math.random() * e.h, (Math.random() - 0.5) * 120, (Math.random() - 0.5) * 120, 0.4, color, 3, true);
   const side = e.x < c.x ? -1 : 1;
-  e.x = c.x + side * (T.minD + Math.random() * (T.maxD - T.minD));
+  e.x = opt.edge ? (side < 0 ? 15 : state.W - 15)
+    : c.x + side * (opt.far ? T.maxD : T.minD + Math.random() * (T.maxD - T.minD));
   e.knock = 0;
   e.tpCd = T.cooldown;
-  if (!t.fly && Math.random() < airChance) {
-    e.lift = T.airMin + Math.random() * (T.airMax - T.airMin);
+  if (!t.fly && (opt.high || Math.random() < airChance)) {
+    e.lift = opt.high ? T.airMax : T.airMin + Math.random() * (T.airMax - T.airMin);
     e.liftV = 0;
     e.floatT = 0;
     e.fallDmg = Math.max(e.fallDmg || 0, fallDmg);
@@ -273,16 +277,17 @@ function groundDust(state, e) {
   for (let i = 0; i < 6; i++) Game.spawnParticle(state, e.x + (Math.random() - 0.5) * e.w, state.groundY - 2, (Math.random() - 0.5) * 140, -Math.random() * 90, 0.4, '#b8a888', 3);
 }
 
-// 失重落地的震波：傷害周圍地面上的敵人
-function slam(state, src, dmg) {
+// 地面震波（組合效果用）：傷害 x 附近 r 內地面上的敵人，stun 秒數 > 0 時順便震暈（凍結）
+Game.shockwave = function (state, x, r, dmg, color, stun, skip) {
   const near = Game._slamNear || (Game._slamNear = []);
-  for (const o of Game.queryEnemies(src.x, state.groundY - 20, 130, near)) {
-    if (o === src || o.dead || Math.abs(o.x - src.x) > 110 || o.y < state.groundY - 30) continue;
-    Game.damageEnemy(state, o, dmg, o.x < src.x ? -1 : 1, '#b6a8ff');
+  for (const o of Game.queryEnemies(x, state.groundY - 20, r + 20, near)) {
+    if (o === skip || o.dead || Math.abs(o.x - x) > r || o.y < state.groundY - 30) continue;
+    Game.damageEnemy(state, o, dmg, o.x < x ? -1 : 1, color);
+    if (stun > 0) Game.applyFreeze(o, stun);
   }
-  state.effects.push({ kind: 'ring', x: src.x, y: state.groundY - 4, r: 110, life: 0.35, max: 0.35, color: '#b6a8ff' });
+  state.effects.push({ kind: 'ring', x, y: state.groundY - 4, r, life: 0.35, max: 0.35, color });
   state.quake = Math.max(state.quake || 0, 0.12);
-}
+};
 
 // ---------- 行為 ----------
 
@@ -300,6 +305,8 @@ Game.updateEnemies = function (state, dt) {
     let freezeMul = 1;
     if (e.freezeT > 0) { e.freezeT -= dt; freezeMul = 0; }
     if (e.blindT > 0) e.blindT -= dt;
+    if (e.brittleT > 0) e.brittleT -= dt;
+    if (e.charmFx && !(e.charmT > 0)) e.charmFx = null;
     const slowMul = (e.slow ? e.slow.factor : 1) * timeMul * heavyMul * freezeMul;
     e.flash = Math.max(0, e.flash - dt);
     e.bob += dt * (t.fly ? 4 : e.speed * slowMul * 0.15);
@@ -330,8 +337,8 @@ Game.updateEnemies = function (state, dt) {
             Game.damageEnemy(state, e, e.fallDmg, 0, Game.ARROW_MODS.helium.color);
             groundDust(state, e);
           }
-          if (e.slamDmg > 0) slam(state, e, e.slamDmg); // 失重：落地震波
-          e.fallDmg = 0; e.slamDmg = 0; e.riseMul = 0; e.fallMul = 0;
+          if (e.slamDmg > 0) Game.shockwave(state, e.x, 110, e.slamDmg, e.slamColor || '#b6a8ff', 0, e); // 組合：落地震波
+          e.fallDmg = 0; e.slamDmg = 0; e.slamColor = null; e.riseMul = 0; e.fallMul = 0;
           if (e.dead) continue;
         }
       }
@@ -346,6 +353,7 @@ Game.updateEnemies = function (state, dt) {
           Game.damageEnemy(state, e, e.impactDmg, 0, Game.ARROW_MODS.gravity.color);
           groundDust(state, e);
           e.impactDmg = 0;
+          if (e.meteorDmg > 0) { Game.meteorBlast(state, e); e.meteorDmg = 0; } // 組合：隕石
           if (e.dead) continue;
         }
       } else if (e.drop > 0) {
@@ -438,7 +446,13 @@ function updateCharmed(state, e, t, slowMul, dt) {
     e.attackCd -= dt * slowMul;
     if (e.attackCd <= 0) {
       e.attackCd = 1 / (t.attackRate || 1);
-      Game.damageEnemy(state, best, t.damage * Game.CHARM.dmgMul, 0, '#ff9ad9');
+      const fx = e.charmFx; // 組合效果附加在魅惑攻擊上
+      Game.damageEnemy(state, best, t.damage * Game.CHARM.dmgMul * (fx && fx.dmgMul || 1), 0, '#ff9ad9');
+      if (fx && !best.dead) {
+        if (fx.burn) Game.applyBurn(best, 3, fx.burn);
+        if (fx.freeze) Game.applyFreeze(best, fx.freeze);
+        if (fx.acid) Game.applyAcid(best, 4, 0.15, 3, fx.acid);
+      }
       if (!best.dead && !best.aggro) best.aggro = e; // 被打的會反擊
       if (t.range) state.effects.push({ kind: 'bolt', pts: [[e.x, e.y - e.h / 2], [best.x, best.y - best.h / 2]], life: 0.12, max: 0.12, color: '#ff7ad9' });
     }
